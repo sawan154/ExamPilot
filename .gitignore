@@ -9,3 +9,19 @@ node_modules
 dist
 .DS_Store
 *.tsbuildinfo
+logs/
+fixtures/documents/clear-notes.jpg
+fixtures/documents/blurred-notes.jpg
+data/evidence/
+# Development artifacts
+backups/
+build-output.txt
+*.log
+coverage/
+*.zip
+
+# Allow public environment template
+!.env.example
+
+# Include demonstration image fixtures
+!fixtures/documents/*.jpg
