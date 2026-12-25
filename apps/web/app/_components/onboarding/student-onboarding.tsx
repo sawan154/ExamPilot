@@ -115,10 +115,23 @@ export function StudentOnboarding() {
 
   const [saved, setSaved] = useState(false);
 
-  const [demo, setDemo] = useState(false);
+  const [ready, setReady] = useState(false);
+  const demo = profile.studentName === snehaProfile.studentName &&
+    profile.subject === snehaProfile.subject &&
+    Date.parse(profile.currentTime) === Date.parse(snehaProfile.currentTime) &&
+    Date.parse(profile.examTime) === Date.parse(snehaProfile.examTime);
 
   useEffect(() => {
     try {
+      const mode = new URLSearchParams(window.location.search).get("mode");
+      if (mode === "new") {
+        setProfile(emptyProfile());
+        return;
+      }
+      if (mode === "demo") {
+        setProfile(structuredClone(snehaProfile));
+        return;
+      }
       const stored = localStorage.getItem(
         PROFILE_STORAGE_KEY,
       );
@@ -133,7 +146,9 @@ export function StudentOnboarding() {
         setProfile(parsed.data);
       }
     } catch {
-      // Ignore unavailable or invalid local storage.
+      setError("Could not restore the saved profile. Check browser storage or start a new profile.");
+    } finally {
+      setReady(true);
     }
   }, []);
 
@@ -156,7 +171,6 @@ export function StudentOnboarding() {
     setResult(null);
     setSaved(false);
     setError("");
-    setDemo(true);
   }
 
   function resetProfile() {
@@ -164,7 +178,6 @@ export function StudentOnboarding() {
     setResult(null);
     setSaved(false);
     setError("");
-    setDemo(false);
   }
 
   function addCommitment() {
@@ -267,15 +280,26 @@ export function StudentOnboarding() {
     if (!result) return;
 
     try {
+      const existing = localStorage.getItem(PROFILE_STORAGE_KEY);
+      const previousResult = localStorage.getItem(RESULT_STORAGE_KEY);
+      if ((existing || previousResult) && existing !== JSON.stringify(result.profile)) {
+        const message = demo
+          ? "Replace the saved profile in this browser with the fictional demo?"
+          : "Replace the saved exam profile in this browser with these details?";
+        if (!window.confirm(message)) return;
+      }
       localStorage.setItem(
         PROFILE_STORAGE_KEY,
         JSON.stringify(result.profile),
       );
 
-      localStorage.setItem(
-        RESULT_STORAGE_KEY,
-        JSON.stringify(result),
-      );
+      try {
+        localStorage.setItem(RESULT_STORAGE_KEY, JSON.stringify(result));
+      } catch (cause) {
+        if (existing === null) localStorage.removeItem(PROFILE_STORAGE_KEY);
+        else localStorage.setItem(PROFILE_STORAGE_KEY, existing);
+        throw cause;
+      }
 
       setSaved(true);
       setError("");
@@ -284,6 +308,14 @@ export function StudentOnboarding() {
         "Unable to save profile in this browser.",
       );
     }
+  }
+
+  if (!ready) {
+    return (
+      <main className="min-h-screen bg-[#090f1c] p-8 text-slate-200" role="status">
+        Loading your exam settings...
+      </main>
+    );
   }
 
   const numericFields = [
@@ -315,12 +347,12 @@ export function StudentOnboarding() {
             </div>
 
             <h1 className="text-3xl font-bold">
-              Configure your preparation
+              {demo ? "Explore the Control Systems demo" : "Set up your exam"}
             </h1>
 
             <p className="mt-2 text-sm text-slate-400">
-              Build a realistic study budget using
-              your actual examination requirements.
+              {demo ? "Review the sample marks and schedule below." :
+                "Add your marks, exam date and commitments to calculate your study time."}
             </p>
           </div>
 
@@ -331,7 +363,7 @@ export function StudentOnboarding() {
               disabled={loading}
               className="rounded-lg bg-indigo-600 px-4 py-3 text-sm font-semibold"
             >
-              Load Sneha scenario
+              Try demo
             </button>
 
             <button
@@ -347,9 +379,9 @@ export function StudentOnboarding() {
 
         {demo && (
           <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-4 text-sm text-indigo-200">
-            Fictional demonstration scenario.
-            The dates represent the hackathon case,
-            not your actual examination.
+            This fictional example uses fixed dates. Calculate the results and
+            save the demo profile to explore the dashboard. Choose New profile
+            to enter your own exam details.
           </div>
         )}
 
@@ -777,7 +809,7 @@ export function StudentOnboarding() {
                 onClick={saveProfile}
                 className="rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold"
               >
-                Save student profile
+                {demo ? "Save demo profile" : "Save my profile"}
               </button>
 
               {saved && (

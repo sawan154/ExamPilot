@@ -122,28 +122,30 @@ export function DynamicOverview({
       <div className="space-y-6">
         <section className="rounded-2xl border border-indigo-500/20 bg-gradient-to-br from-[#202c54] to-[#111b2e] p-8">
 
-          <GraduationCap
-            size={38}
-            className="mb-5 text-indigo-400"
-          />
-
-          <h3 className="text-3xl font-bold">
-            Prepare with a clear strategy.
+          <div className="flex items-center gap-2 text-sm font-medium text-indigo-200">
+            <GraduationCap size={23} aria-hidden="true" />
+            Welcome to ExamPilot
+          </div>
+          <h3 className="mt-5 max-w-2xl text-3xl font-bold tracking-tight md:text-4xl">
+            How much time do you have to study?
           </h3>
-
-          <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-300">
-            Configure your examination requirements,
-            protect your commitments and discover
-            how much study time you actually have.
+          <p className="mt-3 max-w-xl leading-relaxed text-slate-300">
+            Enter your exam date, marks and commitments to see how many
+            marks you need and how much study time you have left.
           </p>
-
-          <Link
-            href="/onboarding"
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold hover:bg-indigo-500"
-          >
-            Configure examination
-            <ArrowRight size={17} />
-          </Link>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link href="/onboarding?mode=new"
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold hover:bg-indigo-500">
+              Get started <ArrowRight size={17} aria-hidden="true" />
+            </Link>
+            <Link href="/onboarding?mode=demo"
+              className="rounded-xl border border-indigo-300/40 px-5 py-3 text-sm font-semibold hover:bg-indigo-400/10">
+              Try demo
+            </Link>
+          </div>
+          <p className="mt-4 text-xs leading-relaxed text-slate-400">
+            The demo uses a fictional Control Systems exam. Your profile stays in this browser.
+          </p>
 
           {storageError && (
             <p className="mt-4 text-sm text-amber-300">
@@ -305,11 +307,11 @@ export function DynamicOverview({
         </div>
 
         <h3 className="text-3xl font-bold">
-          Welcome, {profile.studentName}.
+          {isDemo ? "Control Systems demo" : "Welcome, " + profile.studentName + "."}
         </h3>
 
         <p className="mt-3 text-lg text-indigo-200">
-          {profile.subject}
+          {isDemo ? "Sample student: " + profile.studentName : profile.subject}
         </p>
 
         <p className="mt-2 text-sm text-slate-300">
@@ -319,10 +321,10 @@ export function DynamicOverview({
         <div className="mt-6 flex flex-wrap gap-3">
 
           <Link
-            href="/onboarding"
+            href={isDemo ? "/onboarding?mode=new" : "/onboarding"}
             className="rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold hover:bg-emerald-500"
           >
-            Edit examination profile
+            {isDemo ? "Create my own profile" : "Edit examination profile"}
           </Link>
 
           <button
