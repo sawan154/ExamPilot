@@ -1,274 +1,136 @@
 # ExamPilot
 
-### From exam panic to an actionable study strategy.
+**What should I study next, and how much time can I actually use?**
 
-**Problem Statement 31 — The Night Before the Exam**
+ExamPilot turns exam requirements, available hours and practice results into a study plan. When a student loses time or struggles with a topic, the planner revises the remaining sessions while preserving completed work.
 
-ExamPilot is an evidence-aware, adaptive AI examination preparation assistant built using the Eve agent framework. It helps students transform fragmented academic materials, uncertain information, limited preparation time, and incomplete subject knowledge into a structured study strategy.
+[**Open ExamPilot**](https://exam-pilot-mauve.vercel.app/) · [Try the demo](https://exam-pilot-mauve.vercel.app/onboarding?mode=demo) · [Demo walkthrough](docs/DEMO.md) · [Original hackathon release](https://github.com/sawan154/ExamPilot/releases/tag/v1.0.0)
 
-## The Problem
+Built for **Problem Statement 31 — The Night Before the Exam**.
 
-Students approaching examinations frequently face:
+## Try it in three minutes
 
-- Incomplete and scattered study materials.
-- Unreadable handwritten notes.
-- Conflicting syllabus information and classroom rumours.
-- Limited preparation time and competing commitments.
-- Uncertainty about which chapters to prioritize.
-- Overconfidence in topics they cannot solve independently.
-- Study plans that become obsolete when circumstances change.
+1. Choose **Try demo** to load a fictional Control Systems exam. The demo uses a fixed clock.
+2. Review the marks and time budget. With 18 internal marks, the student needs **22/70** to pass at 40 overall and **42/70** to reach 60. This assumes no separate external minimum.
+3. Open **Study Plan** and rank the chapters. See how a missing set of notes changes the plan and why an unverified chapter needs confirmation.
+4. Complete a **Root locus** assessment in **Practice**. Compare the effect of independent answers, hints and revealed solutions.
+5. Return to adaptive replanning and review the proposed changes before saving a new timetable.
 
-Traditional AI chatbots provide explanations but do not necessarily maintain a consistent, measurable preparation strategy.
+### Where did the time go?
 
-ExamPilot addresses this problem through evidence management, deterministic academic calculations, intelligent assessment, and adaptive planning.
+| Demo calculation | Time |
+|---|---:|
+| Time before the exam | 60 h 20 min |
+| Protected sleep | −21 h |
+| Lab and personal commitments | −6 h |
+| Reserved buffer | −8 h |
+| **Available study time** | **25 h 20 min** |
 
-## Key Features
+<details>
+<summary>Screenshot · Control Systems dashboard from the original demo</summary>
 
-| Feature | Capability |
+![Original ExamPilot overview showing the sample student's marks, study budget and time allocation](docs/screenshots/control-systems.webp)
+
+The current homepage lets visitors choose between a personal profile and the demo.
+
+</details>
+
+## How it works
+
+| Feature | What the student gets |
 |---|---|
-| Student onboarding | Captures examination requirements, marks, deadlines and commitments |
-| Marks intelligence | Calculates minimum passing marks and target requirements |
-| Time intelligence | Calculates realistic preparation time while accounting for protected commitments |
-| Document intelligence | Extracts PDF text and identifies potential image-quality problems |
-| Evidence ledger | Records academic claims, provenance and verification status |
-| Conflict resolution | Evaluates competing claims using source authority and verification |
-| Chapter prioritization | Combines syllabus relevance, historical evidence, mastery and dependencies |
-| Study planning | Generates structured learning, practice and revision sessions |
-| Intelligent practice | Evaluates independent and assisted answers differently |
-| Adaptive replanning | Revises schedules following lost time, recovered materials or assessment results |
-| Progress tracking | Preserves assessment history, completed work and plan versions |
-| AI Tutor | Provides contextual academic assistance through the Eve framework |
+| Material inspection | Extracted PDF text, image previews and possible blur warnings. Sharpness alone cannot establish readability. |
+| Evidence review | Syllabus topics, past-paper observations and conflicting claims with their sources and limitations. |
+| Study planning | Ranked chapters, protected commitments, revision sessions and explicit unscheduled work. |
+| Practice | 32 curated Control Systems questions across Bode plots, Nyquist criterion, Root locus and State-space analysis. |
+| Adaptive replanning | Updated priorities using remaining time, completed learning and new assessment evidence. |
+| AI Tutor | Conversations with optional academic context sharing and account-specific links to recent sessions. |
 
 ## Architecture
 
-ExamPilot combines probabilistic AI reasoning with deterministic academic engines.
-
 ```mermaid
 flowchart TD
-    A[Student] --> B[ExamPilot Web Workspace]
-    B --> C[ExamPilot Root Agent]
-    B --> D[Deterministic Academic APIs]
-    C --> E[Material Auditor Subagent]
-    C --> F[Academic Tools]
-    F --> G[Evidence Ledger]
-    F --> H[Document Registry]
-    F --> I[Progress State]
-    D --> J[Ranking and Planning Engines]
-    D --> K[Assessment Engine]
-    J --> L[Versioned Study Plans]
-    K --> L
-    L --> B
-    B --> C
+    UI["Next.js dashboard"] --> API["TypeScript planning and grading APIs"]
+    API --> Redis["Upstash Redis · assessment sessions"]
+    UI --> Cloud["Supabase · Auth, Postgres and Storage"]
+    UI --> Eve["Eve tutor"]
+    Eve --> Model["OpenRouter"]
+    Eve --> Tools["Academic tools"]
+    Eve --> Auditor["Material Auditor"]
+    Auditor --> Model
+    Eve --> Redis
 ```
 
-### Agent Architecture
+**Deterministic engines** calculate marks, available time, chapter rankings, timetables and objective grades. These calculations do not consume model credits.
 
-- One primary ExamPilot agent.
-- One specialized Material Auditor subagent.
-- Seventeen custom academic tools.
-- Three specialized agent skills.
-- Structured workflow-based delegation.
-- Session-scoped evidence, document and progress state.
+**The Eve agent** uses academic tools and delegates substantial document reviews to the Material Auditor. The specialist returns structured findings for validation. Proposed evidence requires review before persistence. A class message or a topic's absence from past papers cannot establish an exam exclusion.
 
-### Agent Skills
+**Storage and identity** use Supabase Auth for email and optional Google sign-in. Postgres row-level security scopes cloud records to their owners. Private Storage holds uploaded files. Supabase stores tutor session links while Eve manages conversations. Redis supports assessment sessions and tutor rate limits. Guest data can remain in browser storage, so use synthetic data on shared devices.
 
-- Material auditing
-- Examination strategy
-- Active recall
+See the [original architecture notes](docs/ARCHITECTURE.md) for engine details. Their local storage description predates the cloud additions.
 
-### Deterministic Engines
+## Run locally
 
-Critical calculations are implemented in TypeScript rather than relying entirely on language-model arithmetic.
-
-These include marks requirements, available preparation time, chapter ranking, timetable generation, objective assessment and adaptive replanning.
-
-## Demonstration Scenario
-
-ExamPilot includes a fictional Control Systems examination scenario involving Sneha, an engineering student facing an examination on Thursday morning.
-
-| Parameter | Value |
-|---|---|
-| Total preparation window | 60 hours 20 minutes |
-| Protected sleep | 21 hours |
-| Laboratory commitment | 4 hours |
-| Personal commitment | 2 hours |
-| Reserved buffer | 8 hours |
-| Available study time | 25 hours 20 minutes |
-| Internal marks | 18/30 |
-| External examination | 70 marks |
-| External marks required to pass | 22 |
-| External marks required for target | 42 |
-
-The system distinguishes confirmed syllabus topics from unverified rumours, prioritizes weak academic concepts, identifies missing materials and revises the study plan when new information becomes available.
-
-The demonstration scenario and syllabus fixture are synthetic and are not authenticated university records.
-
-## Technology Stack
-
-| Layer | Technology |
-|---|---|
-| Agent framework | Eve 1.11.0 |
-| Programming language | TypeScript |
-| Runtime | Node.js 24 |
-| Frontend | Next.js, React |
-| Styling | Tailwind CSS |
-| Validation | Zod |
-| AI provider | OpenRouter |
-| AI model | NVIDIA Nemotron free model |
-| PDF processing | unpdf |
-| Image processing | Sharp |
-| Browser persistence | IndexedDB and localStorage |
-| Testing | Node.js native test runner |
-| Version control | Git |
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 24.x
-- npm
-- Git
-- An OpenRouter API key for live AI functionality
-
-### Installation
-
-Clone or extract the repository and open its root directory.
-
-```bash
-npm ci
-```
-
-Create a local environment file from `.env.example`.
-
-On Windows PowerShell:
+Use **Node.js 24.x**, npm, Git and a development Supabase project. The commands below use PowerShell.
 
 ```powershell
-Copy-Item .env.example .env.local
+git clone https://github.com/sawan154/ExamPilot.git
+Set-Location ExamPilot
+npm ci
+if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
 ```
 
-Configure the following variables:
+Apply the SQL files in [supabase/migrations](supabase/migrations) in timestamp order to a fresh development project. Configure email authentication and optionally Google. Allow the local redirect URL `http://127.0.0.1:3000/auth/callback`.
 
-```env
-OPENROUTER_API_KEY=your_openrouter_api_key
-EXAM_PILOT_AUTH_TOKEN=your_random_authentication_token
+Edit the repository-root `.env.local` and keep it out of Git.
+
+| Variable | Purpose |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Browser-safe publishable key |
+| `NEXT_PUBLIC_ENABLE_GOOGLE` | Set to `true` after configuring the provider |
+| `UPSTASH_REDIS_REST_URL` | Redis REST endpoint |
+| `UPSTASH_REDIS_REST_TOKEN` | Server-side Redis credential |
+| `OPENROUTER_API_KEY` | Server-side model access |
+| `EXAM_PILOT_APP_ORIGIN` | Exact origin, locally `http://127.0.0.1:3000`, without a trailing slash |
+
+Never put a Supabase service-role key in a public variable. The current Tutor uses Supabase sessions. The legacy local token in the template does not replace sign-in.
+
+Start the web app with the repository-root environment loaded before Next.js starts.
+
+```powershell
+node -e "process.loadEnvFile('.env.local'); require('node:child_process').spawnSync(process.execPath, ['node_modules/next/dist/bin/next','dev','apps/web','--hostname','127.0.0.1','--port','3000'], {stdio:'inherit'})"
 ```
 
-Use a randomly generated authentication token containing at least 32 characters.
+Open [the local workspace](http://127.0.0.1:3000).
 
-Never commit the populated environment file.
+## Verification
 
-### Development
-
-```bash
-npm run dev:web
-```
-
-Open:
-
-http://localhost:3000
-
-### Production Build
-
-```bash
-npm run build
-npm run build:web
-```
-
-Start the production web application:
-
-```bash
-npm run start:web
-```
-
-The standalone Eve backend can also be started using:
-
-```bash
-npm run start -- --host 127.0.0.1 --port 2000 --no-schedules
-```
-
-## Testing
-
-Run the automated regression suite:
-
-```bash
-npm run test
-```
-
-Run TypeScript validation:
-
-```bash
+```powershell
 npm run typecheck
 npm run typecheck:web
+npm test
+node scripts/test-tutor-auth.mjs
 ```
 
-### Verified Development Results
+The recorded development run passed **347 tests**. The separate tutor script simulates authentication and rate limits. For live verification, use two test accounts and confirm that neither can open the other's documents or conversations. Run the [SQL policy checks](supabase/tests) with the test data specified in each file.
 
-| Verification | Result |
+## Deploy on Vercel
+
+| Project setting | Value |
 |---|---|
-| Automated tests | 347 passed |
-| Failed tests | 0 |
-| Skipped tests | 0 |
-| Core TypeScript validation | Passed |
-| Frontend TypeScript validation | Passed |
-| Eve production build | Passed |
-| Next.js production build | Passed |
+| Root directory | Repository root |
+| Framework | Next.js |
+| Node.js | 24.x |
+| Build command | `npm run build:web` |
+| Output directory | `apps/web/.next` |
 
-Testing covers academic calculations, evidence integrity, document provenance, conflict resolution, PDF extraction, image inspection, assessment reliability, progress tracking and scheduling constraints.
+Set the seven variables above in Production. Use your HTTPS origin for `EXAM_PILOT_APP_ORIGIN` and the Supabase Site URL. Allow that origin followed by `/auth/callback` in Supabase.
 
-## Repository Structure
+The Next.js configuration uses `eve/next` to deploy the agent alongside the web app. Keep Sharp in the root agent's `build.externalDependencies` so the hosted build includes its native runtime.
 
-```text
-exam-pilot/
-├── agent/
-│   ├── agent.ts
-│   ├── instructions.md
-│   ├── channels/
-│   ├── lib/
-│   ├── skills/
-│   ├── subagents/
-│   └── tools/
-├── apps/
-│   └── web/
-├── fixtures/
-│   └── documents/
-├── scripts/
-├── tests/
-├── .env.example
-├── package.json
-├── package-lock.json
-└── README.md
-```
+After deployment, check `/eve/v1/health` for `ok: true` and `status: ready`. Test a signed-in tutor conversation and image upload separately.
 
-## Responsible Academic Intelligence
+## Scope
 
-ExamPilot follows several design principles:
-
-- Historical examination appearances are not guarantees of future questions.
-- Classroom rumours cannot automatically override verified official information.
-- Completing a study session does not establish academic mastery.
-- Assisted answers provide weaker mastery evidence than independent answers.
-- Missing information is identified explicitly rather than fabricated.
-- Study plans preserve declared sleep and fixed commitments.
-- Priority scores are planning heuristics, not examination probabilities.
-- Material quality indicators do not automatically establish handwriting readability.
-
-## Current Limitations
-
-ExamPilot is a hackathon prototype rather than a fully deployed academic platform.
-
-- Live AI functionality depends on OpenRouter availability and free-model rate limits.
-- The curated practice bank currently contains 32 Control Systems questions across four topics.
-- Browser workspace data is stored locally.
-- Browser workspace state and agent evidence state are separate, with explicit context synchronization.
-- Scanned PDFs and unclear handwritten notes may require additional visual review.
-- Frontend attachment submission has received server acceptance, but the complete attachment-to-analysis workflow requires further end-to-end verification.
-- Production builds have passed; final production runtime verification remains pending.
-- Study priorities and mastery estimates support academic decisions but cannot guarantee examination outcomes.
-
-## Vision
-
-ExamPilot aims to move beyond conventional AI tutoring by combining academic evidence, realistic time management, measurable learning progress and adaptive decision-making.
-
-The goal is not merely to answer a student's questions.
-
-It is to help the student decide what to study, why it matters, how much time to allocate and when to change strategy.
+The practice bank covers four curated chapters. The demo syllabus and historical reports are synthetic. Live tutoring depends on model availability. Verify official exam rules and uncertain syllabus claims with the institution.
