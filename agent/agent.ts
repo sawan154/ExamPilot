@@ -6,6 +6,10 @@ import {
 } from "./lib/model.ts";
 
 export default defineAgent({
+  build: {
+    externalDependencies: ["sharp"],
+  },
+
   model: examPilotModel,
 
   modelContextWindowTokens:
