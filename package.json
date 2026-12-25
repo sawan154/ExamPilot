@@ -29,6 +29,8 @@
     "@streamdown/code": "^2.0.1",
     "@streamdown/math": "^1.0.4",
     "@streamdown/mermaid": "^1.0.4",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.121.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@upstash/redis": "^1.41.1",
     "@vercel/connect": "2.9.2",

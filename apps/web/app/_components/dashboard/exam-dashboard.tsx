@@ -188,7 +188,9 @@ export function ExamDashboard() {
                             </h2>
                         </div>
 
-                        <button
+                        <div className="flex flex-wrap items-center gap-3">
+  <a href="/account" className="rounded-xl border border-slate-600 px-4 py-3 text-sm font-semibold hover:bg-slate-800">Account</a>
+<button
     type="button"
     onClick={() => router.push(getAgentSessionUrl())}
     className="flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold hover:bg-indigo-500"
@@ -197,6 +199,7 @@ export function ExamDashboard() {
     Open AI Tutor
     <ArrowRight size={16} />
 </button>
+</div>
                     </div>
 
                     {section === "Overview" ? (
