@@ -1,3 +1,12 @@
+import { currentWorkspace } from "@/lib/exam-pilot/profile-workspace";
+import { rememberLink } from "@/app/_components/tutor-links";
+
+function scoped(base: string) {
+  const owner = currentWorkspace().owner;
+  if (!owner) throw Error("Sign in before using the AI Tutor.");
+  return base + ":" + owner;
+}
+
 
 const PENDING_ANALYSIS_KEY =
   "exam-pilot.pending-analysis.v1";
@@ -38,7 +47,7 @@ export function stageAnalysis(
   };
 
   sessionStorage.setItem(
-    PENDING_ANALYSIS_KEY,
+    scoped(PENDING_ANALYSIS_KEY),
     JSON.stringify(pending),
   );
 }
@@ -49,8 +58,9 @@ export function getPendingAnalysis():
     return null;
   }
 
+  if (!currentWorkspace().owner) return null;
   const raw = sessionStorage.getItem(
-    PENDING_ANALYSIS_KEY,
+    scoped(PENDING_ANALYSIS_KEY),
   );
 
 
@@ -104,7 +114,7 @@ export function clearPendingAnalysis(
 ): void {
   if (expectedRequestId) {
     const raw = sessionStorage.getItem(
-      PENDING_ANALYSIS_KEY,
+      scoped(PENDING_ANALYSIS_KEY),
     );
 
     if (!raw) return;
@@ -125,7 +135,7 @@ export function clearPendingAnalysis(
 
 
   sessionStorage.removeItem(
-    PENDING_ANALYSIS_KEY,
+    scoped(PENDING_ANALYSIS_KEY),
   );
 }
 
@@ -139,10 +149,10 @@ export function rememberAgentSession(
     return;
   }
 
-  localStorage.setItem(
-    ACTIVE_SESSION_KEY,
-    sessionId,
-  );
+  const owner = currentWorkspace().owner;
+  if (!owner) return;
+  rememberLink(owner, sessionId);
+  try { localStorage.setItem(scoped(ACTIVE_SESSION_KEY),sessionId); } catch { /* optional shortcut */ }
 }
 
 export function getRememberedSession():
@@ -151,22 +161,22 @@ export function getRememberedSession():
     return null;
   }
 
-  return localStorage.getItem(
-    ACTIVE_SESSION_KEY,
-  );
+  if (!currentWorkspace().owner) return null;
+  try { return localStorage.getItem(scoped(ACTIVE_SESSION_KEY)); } catch { return null; }
 }
 
 export function clearRememberedSession():
   void {
   localStorage.removeItem(
-    ACTIVE_SESSION_KEY,
+    scoped(ACTIVE_SESSION_KEY),
   );
 }
 
 export function getAgentSessionUrl():
   string {
-  const sessionId =
-    getRememberedSession();
+  if (typeof window === "undefined") return "/s";
+  if (!currentWorkspace().owner) return "/account";
+  const sessionId = getRememberedSession();
 
   return sessionId
     ? `/s/${encodeURIComponent(sessionId)}`

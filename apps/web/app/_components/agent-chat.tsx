@@ -1,5 +1,8 @@
 "use client";
 
+import { currentWorkspace } from "@/lib/exam-pilot/profile-workspace";
+import { TutorLinks } from "./tutor-links";
+
 import { SessionNotActiveError, type MessagePart } from "eve/client";
 import {
   activeTurn,
@@ -45,7 +48,22 @@ import { WEB_CHAT_AGENT } from "@/app/eve-agent";
 const DEFAULT_AGENT_NAME = "ExamPilot";
 const AGENT_NAME = WEB_CHAT_AGENT ?? DEFAULT_AGENT_NAME;
 
-export function AgentChat({
+export function AgentChat(props: { readonly sessionId?: string; readonly sessionless?: boolean }) {
+  const owner = currentWorkspace().owner;
+  if (!owner) return (
+    <main className="grid min-h-screen place-items-center bg-[#090f1c] p-6 text-slate-100">
+      <section className="max-w-sm space-y-5 rounded-2xl border border-slate-700 bg-[#111b2e] p-7">
+        <h1 className="text-2xl font-semibold">Sign in to use the AI Tutor</h1>
+        <p className="text-sm text-slate-300">Your conversations belong to your student account.</p>
+        <a className="inline-block rounded-lg bg-indigo-600 px-4 py-2" href="/account">Sign in</a>
+        <a className="ml-4 text-indigo-300" href="/">Dashboard</a>
+      </section>
+    </main>
+  );
+  return <StudentChat key={owner} {...props} />;
+}
+
+function StudentChat({
   sessionId,
   sessionless = false,
 }: {
@@ -138,7 +156,10 @@ export function AgentChat({
     setHasInputText(false);
     setCancellationError(undefined);
     hasSubmittedMessage.current = true;
-    if (agent.session !== undefined) replaceSessionRoute(agent.session.sessionId);
+    if (agent.session !== undefined) {
+      rememberAgentSession(agent.session.sessionId);
+      replaceSessionRoute(agent.session.sessionId);
+    }
     const options = turnOpen ? { turnPolicy: "steer" as const } : undefined;
 
     if (message.files.length === 0) {
@@ -190,42 +211,7 @@ export function AgentChat({
       );
     }
 
-    console.info("[ExamPilot] Submission started", {
-  status: agent.status,
-  sessionId: agent.session?.sessionId,
-  partCount: parts.length,
-
-  parts: parts.map(part => {
-    if (part.type === "file") {
-      return {
-        type: part.type,
-        filename: part.filename,
-        mediaType: part.mediaType,
-        dataType:
-  typeof part.data === "string"
-    ? "string"
-    : part.data.constructor.name,
-
-dataLength:
-  typeof part.data === "string"
-    ? part.data.length
-    : part.data instanceof URL
-      ? part.data.href.length
-      : part.data.byteLength,
-
-isDataUrl:
-  typeof part.data === "string" &&
-  part.data.startsWith("data:"),
-      };
-    }
-
-    return {
-      type: part.type,
-    };
-  }),
-});
-
-await agent.send(parts);
+    await agent.send(parts);
   };
 const submitAcademicContext = async (
   message: string,
@@ -256,9 +242,7 @@ const submitAcademicContext = async (
 
   return (
     <main className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
-      {showConversationLayout ? (
-        <ChatHeader canStartNewChat={activeSessionId !== undefined} />
-      ) : null}
+      <ChatHeader canStartNewChat={activeSessionId !== undefined} />
 
       {showConversationLayout ? (
         <Conversation
@@ -395,7 +379,7 @@ function ErrorMessage({ message }: { readonly message: string }) {
 
 function ChatHeader({ canStartNewChat }: { readonly canStartNewChat: boolean }) {
   return (
-    <header className="pointer-events-none fixed top-0 right-0 left-0 z-20 h-14">
+    <header className="pointer-events-none fixed top-0 right-0 left-0 z-40 h-14">
       <div className="relative mx-auto flex h-full w-full max-w-3xl items-center justify-center bg-background px-24">
         <a
           href="/"
@@ -404,7 +388,7 @@ function ChatHeader({ canStartNewChat }: { readonly canStartNewChat: boolean }) 
           Back to workspace
         </a>
 
-        <span className="truncate text-muted-foreground text-sm">{AGENT_NAME}</span>
+        <div className="pointer-events-auto"><TutorLinks /></div>
         {canStartNewChat ? (
           <Button
             aria-label="Start a new chat"

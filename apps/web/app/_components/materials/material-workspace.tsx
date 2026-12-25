@@ -1091,14 +1091,19 @@ export function MaterialWorkspace() {
 
       {/* Academic analysis */}
 
-      <AcademicAnalysis
+      {privateMode ? <AcademicAnalysis
         key={JSON.stringify(records.map(record => [
           record.inspection.document.documentId,
           record.category
         ]))}
         records={records}
         disabled={controlsDisabled}
-      />
+      /> : (
+        <p className="rounded-xl border border-slate-700 p-4 text-sm">
+          <a className="text-indigo-300 underline" href="/account">Sign in</a> to analyze private documents with the AI Tutor.
+          Guest files stay in this browser.
+        </p>
+      )}
 
 {/* Storage information */}
 
