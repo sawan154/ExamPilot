@@ -1,3 +1,4 @@
+﻿import { Redis } from "@upstash/redis";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
@@ -121,12 +122,10 @@ function requireSession(
   return session;
 }
 
-export function startAssessment(
+function createAssessment(
   rawInput: z.input<typeof startAssessmentSchema>
 ) {
   const input = startAssessmentSchema.parse(rawInput);
-
-  removeExpiredSessions();
 
   const questions =
     getPracticeQuestions(input.chapterId);
@@ -138,12 +137,7 @@ export function startAssessment(
     );
   }
 
-  if (sessions.size >= MAX_SESSIONS) {
-    throw new PracticeSessionError(
-      "Assessment session capacity reached.",
-      503
-    );
-  }
+
 
   const now = Date.now();
 
@@ -172,7 +166,11 @@ export function startAssessment(
     result: null,
   };
 
-  sessions.set(session.assessmentId, session);
+  return session;
+}
+
+function publicAssessment(session: AssessmentSession) {
+  const questions = session.questions;
 
   return {
     assessmentId: session.assessmentId,
@@ -193,7 +191,7 @@ export function startAssessment(
       0
     ),
 
-    createdAt: new Date(now).toISOString(),
+    createdAt: new Date(session.createdAt).toISOString(),
 
     expiresAt:
       new Date(session.expiresAt).toISOString(),
@@ -206,6 +204,19 @@ export function startAssessment(
   };
 }
 
+export function startAssessment(raw: z.input<typeof startAssessmentSchema>) {
+  removeExpiredSessions();
+  const session = createAssessment(raw);
+  if (sessions.size >= MAX_SESSIONS) {
+    throw new PracticeSessionError(
+      "Assessment session capacity reached.",
+      503
+    );
+  }
+  sessions.set(session.assessmentId, session);
+  return publicAssessment(session);
+}
+
 export function revealAssistance(
   rawInput: z.input<typeof assistanceRequestSchema>
 ) {
@@ -214,6 +225,13 @@ export function revealAssistance(
 
   const session =
     requireSession(input.assessmentId);
+  return applyAssistance(session, input);
+}
+
+function applyAssistance(
+  session: AssessmentSession,
+  input: z.infer<typeof assistanceRequestSchema>
+) {
 
   if (session.result) {
     throw new PracticeSessionError(
@@ -285,6 +303,13 @@ export function submitAssessment(
 
   const session =
     requireSession(input.assessmentId);
+  return applySubmission(session, input);
+}
+
+function applySubmission(
+  session: AssessmentSession,
+  input: z.infer<typeof assessmentSubmissionSchema>
+) {
 
   if (session.result) {
     return {
@@ -344,3 +369,102 @@ export function submitAssessment(
     duplicate: false,
   };
 }
+
+// REST credentials are read only by the server. Never fall back after a Redis failure.
+let redisClient: Redis | undefined;
+
+function unavailable() {
+  return new PracticeSessionError("Practice storage is unavailable. Please retry.", 503);
+}
+
+function storage() {
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url && !token && !process.env.VERCEL &&
+      process.env.NODE_ENV !== "production") return null;
+  if (!url || !token || !url.startsWith("https://")) throw unavailable();
+  return redisClient ??= new Redis({ url, token, automaticDeserialization: false });
+}
+
+const prefix = "exam-pilot:{practice-" +
+  (process.env.VERCEL_ENV || "local") + "}:v1:";
+
+const insertScript = [
+  "redis.call('ZREMRANGEBYSCORE', KEYS[2], '-inf', ARGV[1])",
+  "if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end",
+  "if redis.call('ZCARD', KEYS[2]) >= tonumber(ARGV[2]) then return -1 end",
+  "redis.call('SET', KEYS[1], ARGV[3], 'PX', ARGV[4])",
+  "redis.call('ZADD', KEYS[2], ARGV[5], KEYS[1])",
+  "redis.call('PEXPIRE', KEYS[2], ARGV[4])",
+  "return 1"
+].join("\n");
+
+// A concurrent hint or submission invalidates this snapshot. Retry with the winner.
+const updateScript = [
+  "local current = redis.call('GET', KEYS[1])",
+  "if not current then return -1 end",
+  "if current ~= ARGV[1] then return 0 end",
+  "local ttl = redis.call('PTTL', KEYS[1])",
+  "if ttl <= 0 then return -1 end",
+  "redis.call('SET', KEYS[1], ARGV[2], 'PX', ttl)",
+  "return 1"
+].join("\n");
+
+async function command<T>(run: () => Promise<T>) {
+  try { return await run(); }
+  catch { throw unavailable(); }
+}
+
+export async function startStoredAssessment(raw: z.input<typeof startAssessmentSchema>) {
+  const db = storage();
+  if (!db) return startAssessment(raw);
+  const session = createAssessment(raw);
+  const status = Number(await command(() => db.eval(insertScript,
+    [prefix + session.assessmentId, prefix + "active"],
+    [session.createdAt, MAX_SESSIONS, JSON.stringify(session), SESSION_TTL, session.expiresAt]
+  )));
+  if (status === -1) throw new PracticeSessionError("Assessment session capacity reached.", 503);
+  if (status !== 1) throw unavailable();
+  return publicAssessment(session);
+}
+
+function expired() {
+  return new PracticeSessionError("Assessment session was not found or has expired.", 404);
+}
+
+async function changeStored<T>(db: Redis, id: string, apply: (s: AssessmentSession) => T) {
+  const key = prefix + id;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const raw = await command(() => db.get<string>(key));
+    if (raw === null) throw expired();
+    let session: AssessmentSession;
+    try { session = JSON.parse(raw); } catch { throw unavailable(); }
+    if (!session || session.assessmentId !== id || !Number.isFinite(session.expiresAt)) {
+      throw unavailable();
+    }
+    if (session.expiresAt <= Date.now()) throw expired();
+    const result = apply(session);
+    const next = JSON.stringify(session);
+    if (next === raw) return result;
+    const status = Number(await command(() => db.eval(updateScript, [key], [raw, next])));
+    if (status === 1) return result;
+    if (status === -1) throw expired();
+    if (status !== 0) throw unavailable();
+  }
+  throw new PracticeSessionError("Concurrent assessment update. Please retry.", 409);
+}
+
+export async function revealStoredAssistance(raw: z.input<typeof assistanceRequestSchema>) {
+  const db = storage();
+  if (!db) return revealAssistance(raw);
+  const input = assistanceRequestSchema.parse(raw);
+  return changeStored(db, input.assessmentId, s => applyAssistance(s, input));
+}
+
+export async function submitStoredAssessment(raw: z.input<typeof assessmentSubmissionSchema>) {
+  const db = storage();
+  if (!db) return submitAssessment(raw);
+  const input = assessmentSubmissionSchema.parse(raw);
+  return changeStored(db, input.assessmentId, s => applySubmission(s, input));
+}
+

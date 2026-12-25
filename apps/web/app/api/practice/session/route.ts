@@ -1,7 +1,7 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 import {
-  startAssessment,
+  startStoredAssessment,
 } from "../../../../../../agent/lib/practice/assessment-session";
 
 import {
@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
   try {
     const input = await request.json();
 
-    const session = startAssessment(input);
+    const session = await startStoredAssessment(input);
 
     return NextResponse.json(
       {
