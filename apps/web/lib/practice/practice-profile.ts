@@ -1,7 +1,4 @@
 import { readExamResult } from "@/lib/exam-pilot/profile-workspace";
-import {
-  
-} from "../exam-pilot/profile-result";
 
 import type {
   ProfileResult,

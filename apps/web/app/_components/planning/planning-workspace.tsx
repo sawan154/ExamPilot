@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 
 import {
-  
+
   type ProfileResult,
 } from "@/lib/exam-pilot/profile-result";
 

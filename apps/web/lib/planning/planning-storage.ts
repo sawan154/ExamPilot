@@ -1,3 +1,4 @@
+import { studyStorage } from "../exam-pilot/study-sync";
 import { z } from "zod";
 
 import {
@@ -75,7 +76,7 @@ function validateChapters(chapters: Chapter[]) {
 export function loadChapters(
   profileKey: string
 ): Chapter[] {
-  const raw = localStorage.getItem(
+  const raw = studyStorage.getItem(
     storageKey(profileKey)
   );
 
@@ -107,7 +108,7 @@ export function saveChapters(
 
   validateChapters(collection.chapters);
 
-  localStorage.setItem(
+  studyStorage.setItem(
     storageKey(profileKey),
     JSON.stringify(collection)
   );

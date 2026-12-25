@@ -1,5 +1,6 @@
 "use client";
 
+import { attachStudy, openStudy, studyStorage } from "./study-sync";
 import { createBrowserClient } from "@supabase/ssr";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -78,9 +79,12 @@ async function load(owner: string | null, editing: boolean): Promise<Workspace> 
 }
 
 function LoadProfile({ children, editing }: { children: ReactNode; editing: boolean }) {
+  const [sync, setSync] = useState<"idle" | "saving" | "saved" | "offline" | "conflict">("idle");
+  const [studyFailed, setStudyFailed] = useState(false);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   useEffect(() => {
     let cancelled = false;
+    let detach = () => {};
     let stop = () => {};
     const restore = (e: PageTransitionEvent) => { if (e.persisted) location.reload(); };
     window.addEventListener("pageshow", restore);
@@ -90,6 +94,8 @@ function LoadProfile({ children, editing }: { children: ReactNode; editing: bool
         if (cancelled) return;
         const { data } = db().auth.onAuthStateChange((_event, session) => {
           if (!cancelled && (session?.user.id ?? null) !== owner) {
+            cancelled = true;
+            detach();
             active = undefined;
             setStatus("loading");
             window.location.replace("/account");
@@ -103,6 +109,16 @@ function LoadProfile({ children, editing }: { children: ReactNode; editing: bool
           if (!workspace.profile) { location.replace("/onboarding?mode=new"); return; }
           history.replaceState(history.state, "", "/");
         }
+        if (!editing) {
+          try {
+            const store = await openStudy(db(), owner, workspace.profile, setSync);
+            if (cancelled) { store.close(); return; }
+            detach = attachStudy(store);
+          } catch (error) {
+            if (!cancelled) setStudyFailed(true);
+            throw error;
+          }
+        }
         active = workspace;
         setStatus("ready");
       } catch {
@@ -112,18 +128,32 @@ function LoadProfile({ children, editing }: { children: ReactNode; editing: bool
     void start();
     return () => {
       cancelled = true;
+      detach();
       stop();
       window.removeEventListener("pageshow", restore);
       active = undefined;
     };
   }, [editing]);
 
-  if (status === "ready") return <>{children}</>;
+  if (status === "ready") return <>
+    {children}
+    {sync !== "idle" && (
+      <aside role="status" className="fixed bottom-4 right-4 z-50 max-w-[min(22rem,90vw)] rounded-xl border border-slate-600 bg-slate-950 p-3 text-sm text-slate-100 shadow-lg">
+        {sync === "saving" && "Saving study changes…"}
+        {sync === "saved" && <span className="text-emerald-300">Study changes synced</span>}
+        {sync === "offline" && "Cloud save failed. Keep this tab open and retry."}
+        {sync === "conflict" && "Another save reached the cloud first. Download your unsaved work before reloading."}
+        {sync === "offline" && <button className="ml-3 underline" onClick={studyStorage.retry}>Retry</button>}
+        {(sync === "offline" || sync === "conflict") && <button className="ml-3 underline" onClick={studyStorage.download}>Download copy</button>}
+        {sync === "saved" && <button className="ml-3" aria-label="Dismiss" onClick={() => setSync("idle")}>×</button>}
+      </aside>
+    )}
+  </>;
   return (
     <main className="grid min-h-screen place-items-center bg-[#090f1c] p-6 text-slate-100">
       {status === "loading" ? <p role="status">Opening your workspace…</p> :
         <div role="alert" className="max-w-md space-y-4">
-          <h1 className="text-xl font-bold">Couldn’t open your exam profile</h1>
+          <h1 className="text-xl font-bold">{studyFailed ? "Could not load study history" : "Could not open your exam profile"}</h1>
           <p>Check your connection and account, then try again. No profile was replaced.</p>
           <div className="flex flex-wrap gap-5 text-indigo-300">
             <button onClick={() => location.reload()}>Retry</button>

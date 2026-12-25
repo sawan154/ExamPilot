@@ -1,3 +1,4 @@
+import { studyStorage } from "../exam-pilot/study-sync";
 import { z } from "zod";
 
 import type {
@@ -139,7 +140,7 @@ function validateHistory(
 export function loadAssessmentHistory(
   profileKey: string
 ): AssessmentHistory {
-  const raw = localStorage.getItem(
+  const raw = studyStorage.getItem(
     storageKey(profileKey)
   );
 
@@ -177,7 +178,7 @@ function writeHistory(
     );
   }
 
-  localStorage.setItem(
+  studyStorage.setItem(
     storageKey(history.profileKey),
     serialized
   );

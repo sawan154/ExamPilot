@@ -14,7 +14,7 @@ import {
 } from "../exam-pilot/student-profile";
 
 import {
-  
+
   type ProfileResult,
 } from "../exam-pilot/profile-result";
 

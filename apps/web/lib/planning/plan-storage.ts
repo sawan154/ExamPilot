@@ -1,3 +1,4 @@
+import { studyStorage } from "../exam-pilot/study-sync";
 import { z } from "zod";
 
 import type {
@@ -387,7 +388,7 @@ function validateState(
 export function loadPlanningState(
   profileKey: string
 ): SavedPlanningState {
-  const raw = localStorage.getItem(
+  const raw = studyStorage.getItem(
     storageKey(profileKey)
   );
 
@@ -420,7 +421,7 @@ function writePlanningState(
     );
   }
 
-  localStorage.setItem(
+  studyStorage.setItem(
     storageKey(state.profileKey),
     serialized
   );
