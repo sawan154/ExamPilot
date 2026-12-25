@@ -25,3 +25,7 @@ coverage/
 
 # Include demonstration image fixtures
 !fixtures/documents/*.jpg
+.vercel
+.env*
+
+!.env.example

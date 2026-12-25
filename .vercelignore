@@ -5,3 +5,10 @@ node_modules
 .output
 .nitro
 dist
+
+# Exclude local development data
+backups
+logs
+data
+build-output.txt
+.git
