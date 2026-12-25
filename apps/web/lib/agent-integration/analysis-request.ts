@@ -1,4 +1,5 @@
 
+import { readExamResult } from "@/lib/exam-pilot/profile-workspace";
 import type { MessagePart } from "eve/client";
 
 import {
@@ -13,7 +14,7 @@ import {
 } from "../exam-pilot/student-profile";
 
 import {
-  RESULT_STORAGE_KEY,
+  
   type ProfileResult,
 } from "../exam-pilot/profile-result";
 
@@ -86,9 +87,7 @@ function readProfileResult(
   profile: StudentProfile,
 ): ProfileResult | null {
   try {
-    const raw = localStorage.getItem(
-      RESULT_STORAGE_KEY,
-    );
+    const raw = readExamResult();
 
     if (!raw) return null;
 

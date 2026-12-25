@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { readExamResult } from "@/lib/exam-pilot/profile-workspace";
+import { currentWorkspace } from "@/lib/exam-pilot/profile-workspace";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
@@ -19,7 +21,7 @@ import {
 } from "lucide-react";
 
 import {
-  RESULT_STORAGE_KEY,
+  
   type ProfileResult,
 } from "@/lib/exam-pilot/profile-result";
 
@@ -66,9 +68,7 @@ export function DynamicOverview({
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(
-        RESULT_STORAGE_KEY,
-      );
+      const raw = readExamResult();
 
       if (raw) {
         const parsed = JSON.parse(raw);
@@ -138,13 +138,14 @@ export function DynamicOverview({
               className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold hover:bg-indigo-500">
               Get started <ArrowRight size={17} aria-hidden="true" />
             </Link>
-            <Link href="/onboarding?mode=demo"
+            {!currentWorkspace().owner && <Link href="/onboarding?mode=demo"
               className="rounded-xl border border-indigo-300/40 px-5 py-3 text-sm font-semibold hover:bg-indigo-400/10">
               Try demo
-            </Link>
+            </Link>}
           </div>
           <p className="mt-4 text-xs leading-relaxed text-slate-400">
-            The demo uses a fictional Control Systems exam. Your profile stays in this browser.
+            {currentWorkspace().owner ? "Save your exam details to access them on another device." :
+              "The demo uses a fictional Control Systems exam. Guest profiles stay in this browser."}
           </p>
 
           {storageError && (

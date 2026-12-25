@@ -1,5 +1,6 @@
 "use client";
 
+import { currentWorkspace, saveCloudProfile } from "@/lib/exam-pilot/profile-workspace";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
@@ -115,6 +116,8 @@ export function StudentOnboarding() {
 
   const [saved, setSaved] = useState(false);
 
+  const workspace = currentWorkspace();
+  const signedIn = Boolean(workspace.owner);
   const [ready, setReady] = useState(false);
   const demo = profile.studentName === snehaProfile.studentName &&
     profile.subject === snehaProfile.subject &&
@@ -126,6 +129,10 @@ export function StudentOnboarding() {
       const mode = new URLSearchParams(window.location.search).get("mode");
       if (mode === "new") {
         setProfile(emptyProfile());
+        return;
+      }
+      if (workspace.owner) {
+        setProfile(workspace.profile ?? emptyProfile());
         return;
       }
       if (mode === "demo") {
@@ -150,7 +157,7 @@ export function StudentOnboarding() {
     } finally {
       setReady(true);
     }
-  }, []);
+  }, [workspace]);
 
   function update<K extends keyof StudentProfile>(
     key: K,
@@ -276,8 +283,23 @@ export function StudentOnboarding() {
     }
   }
 
-  function saveProfile() {
-    if (!result) return;
+  async function saveProfile() {
+    if (!result || loading) return;
+    if (signedIn) {
+      if (demo) { setError("Use the guest workspace to save the demo."); return; }
+      if (workspace.profile && JSON.stringify(workspace.profile) !== JSON.stringify(result.profile)
+          && !window.confirm("Replace the exam details saved to your account?")) return;
+      setLoading(true);
+      setError("");
+      try {
+        await saveCloudProfile(workspace, result.profile);
+        window.location.replace("/");
+      } catch {
+        setError("Could not save to your account. Check your connection. If another device changed this profile, reload before editing.");
+        setLoading(false);
+      }
+      return;
+    }
 
     try {
       const existing = localStorage.getItem(PROFILE_STORAGE_KEY);
@@ -359,6 +381,7 @@ export function StudentOnboarding() {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
+              hidden={signedIn}
               onClick={loadDemo}
               disabled={loading}
               className="rounded-lg bg-indigo-600 px-4 py-3 text-sm font-semibold"
@@ -806,10 +829,11 @@ export function StudentOnboarding() {
             <div className="mt-6 flex flex-wrap gap-3">
               <button
                 type="button"
+                disabled={loading}
                 onClick={saveProfile}
                 className="rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold"
               >
-                {demo ? "Save demo profile" : "Save my profile"}
+                {signedIn ? "Save to account and open dashboard" : demo ? "Save demo profile" : "Save my profile"}
               </button>
 
               {saved && (
@@ -825,7 +849,7 @@ export function StudentOnboarding() {
             <p className="mt-4 text-xs text-slate-500">
               Calculated by deterministic engines.
               No AI requests were made.
-              Saved profiles remain in this browser.
+              {signedIn ? "Your exam details sync with your account." : "Guest profiles stay in this browser."}
             </p>
           </section>
         )}

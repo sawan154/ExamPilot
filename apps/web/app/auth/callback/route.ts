@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   const failed = () => redirect("/account?retry=1");
   if (!code || !url || !key?.startsWith("sb_publishable_")) return failed();
   try {
-    const response = redirect("/account");
+    const response = redirect("/?signedIn=1");
     const client = createServerClient(url, key, {
       cookies: {
         getAll: () => request.cookies.getAll(),

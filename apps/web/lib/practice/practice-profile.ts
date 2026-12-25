@@ -1,5 +1,6 @@
+import { readExamResult } from "@/lib/exam-pilot/profile-workspace";
 import {
-  RESULT_STORAGE_KEY,
+  
 } from "../exam-pilot/profile-result";
 
 import type {
@@ -21,9 +22,7 @@ import {
 } from "./assessment-storage";
 
 export function getPracticeProfile() {
-  const raw = localStorage.getItem(
-    RESULT_STORAGE_KEY
-  );
+  const raw = readExamResult();
 
   if (!raw) return null;
 

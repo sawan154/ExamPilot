@@ -80,7 +80,7 @@ export default function AccountPage() {
           return;
         }
       }
-      window.location.replace("/account");
+      window.location.replace(action === "logout" ? "/account" : "/?signedIn=1");
     } catch {
       setMessage("Request failed. Check your connection and account settings, then try again.");
     } finally {
@@ -105,6 +105,9 @@ export default function AccountPage() {
         {email ? (
           <div className="mt-6 space-y-5">
             <p className="break-all text-emerald-300">Signed in as {email}</p>
+            <a href="/?signedIn=1" className={button + "block bg-indigo-600 text-center hover:bg-indigo-500"}>
+              Continue to my workspace
+            </a>
             <button type="button" disabled={busy} onClick={() => void perform("logout")}
               className={button + "border border-slate-600 hover:bg-slate-800"}>Sign out on this device</button>
           </div>
@@ -131,10 +134,10 @@ export default function AccountPage() {
         {message && <p role="status" className="mt-4 text-sm text-amber-200">{message}</p>}
         <div className="mt-6 border-t border-slate-700 pt-5 text-sm">
           <Link href="/" className="text-indigo-200 hover:underline">Dashboard</Link>
-          <Link href="/onboarding?mode=demo" className="ml-5 text-indigo-200 hover:underline">Try demo</Link>
+          {!email && <Link href="/onboarding?mode=demo" className="ml-5 text-indigo-200 hover:underline">Try demo</Link>}
           <p className="mt-3 text-xs leading-relaxed text-slate-400">
-            This preview tests sign-in only. Study data stays in this browser and can be seen by others
-            using the same browser profile, even after sign-out.
+            Your saved exam profile syncs across devices when you sign in. Other study data
+            may remain visible on this browser after sign-out. Use a private window on shared devices.
           </p>
         </div>
       </section>

@@ -1,3 +1,4 @@
+import { ProfileWorkspace } from "@/lib/exam-pilot/profile-workspace";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -23,7 +24,7 @@ export default function RootLayout({
         }}
       >
         <TooltipProvider>
-          {children}
+          <ProfileWorkspace>{children}</ProfileWorkspace>
         </TooltipProvider>
       </body>
     </html>

@@ -1,5 +1,6 @@
 "use client";
 
+import { readExamResult } from "@/lib/exam-pilot/profile-workspace";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
@@ -16,7 +17,7 @@ import {
 } from "lucide-react";
 
 import {
-  RESULT_STORAGE_KEY,
+  
   type ProfileResult,
 } from "@/lib/exam-pilot/profile-result";
 
@@ -105,9 +106,7 @@ export function PlanningWorkspace() {
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(
-        RESULT_STORAGE_KEY
-      );
+      const raw = readExamResult();
 
       if (!raw) return;
 
