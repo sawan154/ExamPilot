@@ -1,5 +1,5 @@
 
-import { readExamResult } from "@/lib/exam-pilot/profile-workspace";
+import { currentWorkspace, readExamResult } from "@/lib/exam-pilot/profile-workspace";
 import type { MessagePart } from "eve/client";
 
 import {
@@ -51,6 +51,11 @@ export interface AnalysisRequest {
 }
 
 function readStudentProfile(): StudentProfile {
+  const workspace = currentWorkspace();
+  if (workspace.owner) {
+    if (!workspace.profile) throw Error("Save your exam profile first.");
+    return studentProfileSchema.parse(workspace.profile);
+  }
   const raw = localStorage.getItem(
     PROFILE_STORAGE_KEY,
   );
@@ -380,7 +385,7 @@ export async function buildAnalysisRequest(
 ): Promise<AnalysisRequest> {
   if (
     typeof window === "undefined" ||
-    typeof indexedDB === "undefined"
+    (!currentWorkspace().owner && typeof indexedDB === "undefined")
   ) {
     throw new Error(
       "Analysis requests must be prepared in the browser.",
@@ -407,7 +412,7 @@ export async function buildAnalysisRequest(
 
   const result = readProfileResult(profile);
 
-  const stored = await listStoredMaterials();
+  const stored = await listStoredMaterials(ids, MAX_ANALYSIS_BYTES);
 
   const recordsById = new Map(
     stored.map((record) => [

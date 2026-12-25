@@ -1,3 +1,4 @@
+import * as cloud from "./cloud-materials";
 ﻿import type {
   MaterialRecord,
   MaterialCategory,
@@ -91,8 +92,10 @@ function waitForTransaction(
   });
 }
 
-export async function listStoredMaterials():
+export async function listStoredMaterials(ids?: string[], limit = Infinity):
   Promise<StoredMaterial[]> {
+  const owner = cloud.materialOwner();
+  if (owner) return cloud.originals(owner, ids, limit);
 
   const database = await openDatabase();
 
@@ -136,6 +139,7 @@ export async function saveStoredMaterial(
   record: MaterialRecord,
   file: File,
 ): Promise<void> {
+  if (cloud.materialOwner()) throw Error("Use the private upload flow.");
   const database = await openDatabase();
 
   try {
@@ -177,6 +181,8 @@ export async function saveStoredMaterial(
 export async function deleteStoredMaterial(
   documentId: string,
 ): Promise<void> {
+  const owner = cloud.materialOwner();
+  if (owner) return cloud.remove(owner, documentId);
   const database = await openDatabase();
 
   try {
@@ -204,6 +210,8 @@ export async function updateStoredCategory(
   documentId: string,
   category: MaterialCategory,
 ): Promise<void> {
+  const owner = cloud.materialOwner();
+  if (owner) return cloud.categorize(owner, documentId, category);
   const database = await openDatabase();
 
   try {
@@ -246,6 +254,12 @@ export async function updateStoredCategory(
 export async function getOriginalMaterial(
   documentId: string,
 ): Promise<File | null> {
+  const owner = cloud.materialOwner();
+  if (owner) {
+    const [row] = await cloud.originals(owner, [documentId]);
+    return row ? new File([row.originalFile],row.originalFileName,
+      {type:row.originalMimeType,lastModified:row.originalLastModified}) : null;
+  }
   const database = await openDatabase();
 
   try {
@@ -288,4 +302,19 @@ export async function getOriginalMaterial(
   } finally {
     database.close();
   }
+}
+
+export async function materialReports(): Promise<MaterialRecord[]> {
+  const owner = cloud.materialOwner();
+  return owner ? cloud.reports(owner) : listStoredMaterials();
+}
+
+export async function inspectAndSave(file: File, category: MaterialCategory, known: Set<string>) {
+  const owner = cloud.materialOwner();
+  if (owner) return cloud.upload(owner,file,category,known);
+  const inspection = await cloud.inspectGuest(file);
+  if (known.has(inspection.document.documentId)) throw Error("Duplicate content skipped.");
+  const record = { inspection, category, addedAt:new Date().toISOString() };
+  await saveStoredMaterial(record,file);
+  return record;
 }

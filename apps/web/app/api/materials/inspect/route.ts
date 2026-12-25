@@ -1,3 +1,4 @@
+import { privateInput } from "./private-input";
 ﻿import { NextResponse } from "next/server";
 
 import {
@@ -43,40 +44,20 @@ export async function POST(request: Request) {
     const contentType =
       request.headers.get("content-type") ?? "";
 
-    if (
-      !contentType.includes("multipart/form-data")
-    ) {
-      return fail(
-        "Expected a multipart file upload.",
-        415,
-      );
+    let file: File;
+    if (contentType.split(";")[0].trim().toLowerCase() === "application/json") {
+      if (Number(request.headers.get("content-length")) > 8192) return fail("Request too large.",413);
+      const original = await privateInput(request);
+      if (!original) return fail("Private material unavailable. Sign in again.",403);
+      file = original;
+    } else {
+      if (!contentType.includes("multipart/form-data")) return fail("Expected a multipart file upload.",415);
+      if (Number(request.headers.get("content-length")) > MAX_REQUEST_BYTES) return fail("Upload exceeds the request-size limit.",413);
+      const form = await request.formData();
+      const files = form.getAll("file");
+      if (files.length !== 1 || !(files[0] instanceof File)) return fail("Upload exactly one file per request.");
+      file = files[0];
     }
-
-    const contentLength = Number(
-      request.headers.get("content-length"),
-    );
-
-    if (contentLength > MAX_REQUEST_BYTES) {
-      return fail(
-        "Upload exceeds the request-size limit.",
-        413,
-      );
-    }
-
-    const form = await request.formData();
-
-    const uploadedFiles = form.getAll("file");
-
-    if (
-      uploadedFiles.length !== 1 ||
-      !(uploadedFiles[0] instanceof File)
-    ) {
-      return fail(
-        "Upload exactly one file per request.",
-      );
-    }
-
-    const file = uploadedFiles[0];
 
     if (file.size === 0) {
       return fail("The uploaded file is empty.");

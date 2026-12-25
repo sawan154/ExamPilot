@@ -1,6 +1,8 @@
 
 "use client";
 
+import { materialOwner } from "@/lib/materials/cloud-materials";
+
 import {
   useEffect,
   useRef,
@@ -35,8 +37,9 @@ import {
 } from "@/lib/materials/material-types";
 
 import {
-  listStoredMaterials,
-  saveStoredMaterial,
+  materialReports,
+  getOriginalMaterial,
+  inspectAndSave,
   deleteStoredMaterial,
   updateStoredCategory,
 } from "@/lib/materials/material-storage";
@@ -79,6 +82,7 @@ function hasQualityWarning(
 }
 
 export function MaterialWorkspace() {
+  const privateMode = Boolean(materialOwner());
   const [records, setRecords] =
     useState<MaterialRecord[]>([]);
 
@@ -124,7 +128,7 @@ export function MaterialWorkspace() {
     storageBusy ||
     !storageReady;
 
-  // Restore saved documents from IndexedDB.
+  // Restore saved documents from the active inventory.
 
   useEffect(() => {
     let active = true;
@@ -132,7 +136,7 @@ export function MaterialWorkspace() {
     async function restoreMaterials() {
       try {
         const saved =
-          await listStoredMaterials();
+          await materialReports();
 
         if (!active) return;
 
@@ -268,58 +272,8 @@ export function MaterialWorkspace() {
             );
           }
 
-          const form = new FormData();
-
-          form.append("file", file);
-
-          const response = await fetch(
-            "/api/materials/inspect",
-            {
-              method: "POST",
-              body: form,
-            },
-          );
-
-          const data = await response.json();
-
-          if (
-            !response.ok ||
-            data.ok !== true
-          ) {
-            throw new Error(
-              data.error ??
-                "Material inspection failed.",
-            );
-          }
-
-          const inspection =
-            data as MaterialInspection;
-
-          const documentId =
-            inspection.document.documentId;
-
-          if (knownIds.has(documentId)) {
-            setMessages((previous) => [
-              ...previous,
-              `${file.name}: duplicate content skipped.`,
-            ]);
-
-            continue;
-          }
-
-          const record: MaterialRecord = {
-            inspection,
-            category,
-            addedAt: new Date().toISOString(),
-          };
-
-          // Persist the original file and report
-          // before updating the visible inventory.
-
-          await saveStoredMaterial(
-            record,
-            file,
-          );
+          const record = await inspectAndSave(file, category, knownIds);
+          const documentId = record.inspection.document.documentId;
 
           knownIds.add(documentId);
 
@@ -360,7 +314,7 @@ export function MaterialWorkspace() {
     }
   }
 
-  // Delete a document from IndexedDB.
+  // Delete a document from the active inventory.
 
   async function removeMaterial(
     documentId: string,
@@ -378,6 +332,7 @@ export function MaterialWorkspace() {
     setStorageBusy(true);
 
     try {
+      if (privateMode && !window.confirm("Delete this material from your account on all devices?")) return;
       await deleteStoredMaterial(
         documentId,
       );
@@ -597,7 +552,7 @@ export function MaterialWorkspace() {
 
             <Database size={15} />
 
-            Browser storage active
+            {privateMode ? "Private cloud storage" : "Guest browser storage"}
 
           </div>
 
@@ -983,7 +938,7 @@ export function MaterialWorkspace() {
 
                       {warning
                         ? "Review recommended"
-                        : "Local inspection completed"}
+                        : "Inspection completed"}
 
                     </div>
 
@@ -991,7 +946,22 @@ export function MaterialWorkspace() {
 
                       <Database size={12} />
 
-                      Saved in browser
+                      {privateMode ? "Saved to your account" : "Saved in browser"}
+                      <button type="button" disabled={controlsDisabled}
+                        className="ml-2 text-indigo-300 underline"
+                        onClick={async () => {
+                          try {
+                            const file = await getOriginalMaterial(id);
+                            if (!file) throw Error("Missing file");
+                            const link = window.document.createElement("a");
+                            link.href = URL.createObjectURL(file);
+                            link.download = file.name;
+                            link.click();
+                            setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+                          } catch {
+                            setMessages(previous => [...previous, "Download failed. Refresh Materials and retry."]);
+                          }
+                        }}>Download</button>
 
                     </div>
 
@@ -1144,16 +1114,13 @@ export function MaterialWorkspace() {
           <div>
 
             <h4 className="text-sm font-semibold">
-              Local material storage
+              {privateMode ? "Private materials" : "Guest materials"}
             </h4>
 
             <p className="mt-2 text-xs leading-relaxed text-slate-400">
-              Original files and inspection reports
-              are saved in this browser using IndexedDB.
-              Materials remain available after navigation
-              and refresh. Clearing browser site data may
-              remove them. Eve session synchronization
-              is not yet enabled.
+              {privateMode
+                ? "Your files and reports are available across devices under your account. Deleting a file removes it from this library on all devices."
+                : "Guest files stay in this browser. Clearing site data can remove them. Sign in to upload private copies."}
             </p>
 
           </div>
